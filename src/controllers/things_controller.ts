@@ -22,7 +22,7 @@ import WebSocket from 'ws';
 import Thing from '../models/thing';
 import Things from '../models/things';
 import AddonManager from '../addon-manager';
-import { WithJWT } from '../jwt-middleware';
+import { WithJWT, scopeAllowsRequest } from '../jwt-middleware';
 import { Any } from 'gateway-addon/lib/schema';
 import { Property } from 'gateway-addon';
 import { isW3CThingDescription } from '../utils';
@@ -429,14 +429,14 @@ function build(): express.Router {
     AddonManager.removeThing(thingId).then(_finally, _finally);
   });
 
-  function websocketHandler(websocket: WebSocket, request: express.Request): void {
+  function websocketHandler(websocket: WebSocket, httpRequest: express.Request): void {
     // Since the Gateway have the asynchronous express middlewares, there is a
     // possibility that the WebSocket have been closed.
     if (websocket.readyState !== WebSocket.OPEN) {
       return;
     }
 
-    const thingId = request.params.thingId;
+    const thingId = httpRequest.params.thingId;
     const subscribedEventNames: Record<string, boolean> = {};
 
     function sendMessage(message: OutgoingMessage): void {
@@ -683,6 +683,25 @@ function build(): express.Router {
           },
         });
         return;
+      }
+
+      if (
+        request.messageType === Constants.SET_PROPERTY ||
+        request.messageType === Constants.REQUEST_ACTION
+      ) {
+        const jwt = (<express.Request & WithJWT>httpRequest).jwt;
+        const scope = jwt && jwt.getPayload() ? jwt.getPayload()!.scope : undefined;
+        const scopeRequest = <express.Request>(<unknown>{
+          originalUrl: `${Constants.THINGS_PATH}/${encodeURIComponent(<string>id)}`,
+          method: 'PUT',
+        });
+        if (!jwt || !scopeAllowsRequest(scope, scopeRequest)) {
+          sendMessage({
+            messageType: Constants.ERROR,
+            data: { code: 403, status: '403 Forbidden', message: 'Insufficient scope', request },
+          });
+          return;
+        }
       }
 
       switch (request.messageType) {
