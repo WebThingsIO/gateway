@@ -1,3 +1,5 @@
+**Note**: The WebThings Gateway project has been [discontinued](https://webthings.io/blog/2026/12/14/shutting-down-webthings/).
+
 # WebThings Gateway
 
 [![Build Status](https://github.com/WebThingsIO/gateway/workflows/Build/badge.svg)](https://github.com/WebThingsIO/gateway/actions?query=workflow%3ABuild)
